@@ -1,0 +1,188 @@
+{
+ "historial": [
+  [
+   "1",
+   "1",
+   "0x07f437b6af…",
+   "Administrador (prestamista)",
+   "Deploy MockERC20 (TCRED)",
+   "OK",
+   "580.136",
+   "contrato en 0x323C…5AA3"
+  ],
+  [
+   "2",
+   "2",
+   "0x1dee01f54a…",
+   "Administrador (prestamista)",
+   "Deploy MicroCreditoColateral",
+   "OK",
+   "830.558",
+   "contrato en 0x798F…a35F"
+  ],
+  [
+   "3",
+   "3",
+   "0xd292b95615…",
+   "Administrador (prestamista)",
+   "transfer 500 TCRED al pool",
+   "OK",
+   "51.632",
+   "Transfer 500.0 TCRED → Contrato MicroCrédito"
+  ],
+  [
+   "4",
+   "4",
+   "0xd7e6535824…",
+   "Prestatario",
+   "depositarColateralYTomarCredito",
+   "OK",
+   "151.519",
+   "Transfer 100.0 TCRED → Prestatario\nColateralDepositado 1.0 ETH"
+  ],
+  [
+   "5",
+   "-",
+   "no minada",
+   "Tercero",
+   "pagarPrestamo",
+   "Revertida: Solo el prestatario puede pagar",
+   "-",
+   ""
+  ],
+  [
+   "6",
+   "-",
+   "no minada",
+   "Administrador (prestamista)",
+   "liquidarGarantia",
+   "Revertida: El plazo aun no expira",
+   "-",
+   ""
+  ],
+  [
+   "7",
+   "-",
+   "no minada",
+   "Prestatario",
+   "pagarPrestamo",
+   "Revertida: ERC20InsufficientAllowance",
+   "-",
+   ""
+  ],
+  [
+   "8",
+   "5",
+   "0xd5d6f387c2…",
+   "Prestatario",
+   "approve 100.0 TCRED",
+   "OK",
+   "46.383",
+   "Approval 100.0 TCRED"
+  ],
+  [
+   "9",
+   "6",
+   "0xf702c2f6b5…",
+   "Prestatario",
+   "pagarPrestamo",
+   "OK",
+   "63.584",
+   "Transfer 100.0 TCRED → Contrato MicroCrédito\nPrestamoPagado (devuelve 1.0 ETH)"
+  ],
+  [
+   "10",
+   "7",
+   "0xfc6f24c0d2…",
+   "Prestatario",
+   "depositarColateralYTomarCredito",
+   "OK",
+   "151.507",
+   "Transfer 50.0 TCRED → Prestatario\nColateralDepositado 0.5 ETH"
+  ],
+  [
+   "11",
+   "9",
+   "0x6396bf7ef2…",
+   "Prestatario",
+   "approve 50.0 TCRED",
+   "OK",
+   "46.383",
+   "Approval 50.0 TCRED"
+  ],
+  [
+   "12",
+   "-",
+   "no minada",
+   "Prestatario",
+   "pagarPrestamo",
+   "Revertida: El plazo de pago ya expiro",
+   "-",
+   ""
+  ],
+  [
+   "13",
+   "10",
+   "0x8b2b2c6f85…",
+   "Administrador (prestamista)",
+   "liquidarGarantia",
+   "OK",
+   "46.166",
+   "GarantiaLiquidada 0.5 ETH"
+  ]
+ ],
+ "txs": [
+  {
+   "bloque": 1,
+   "hash": "0x07f437b6afaf294d67ccd929247256eaa0222b7398b4bf67d3409e58003c86f8",
+   "ts": 1797034907
+  },
+  {
+   "bloque": 2,
+   "hash": "0x1dee01f54ae85fe675484ef70960b138946c3cc64b1ed6b662d34d45f8891c8a",
+   "ts": 1797034907
+  },
+  {
+   "bloque": 3,
+   "hash": "0xd292b95615fa8e67707b5cea6425e40b2c48d4e30758363989092aca116d0a21",
+   "ts": 1797034907
+  },
+  {
+   "bloque": 4,
+   "hash": "0xd7e6535824d06193c41b5bb2b6fece3923a807e75f0a371dfe591f06946ea258",
+   "ts": 1797034910
+  },
+  {
+   "bloque": 5,
+   "hash": "0xd5d6f387c269a50766367d19cd313202352bc3f9df175ed457daa067dff635c8",
+   "ts": 1797034915
+  },
+  {
+   "bloque": 6,
+   "hash": "0xf702c2f6b5ca3b8a2683b923cf342d05ab646e8b8853bfea1602259b40a7277e",
+   "ts": 1797034916
+  },
+  {
+   "bloque": 7,
+   "hash": "0xfc6f24c0d243ffa2b808dd2e768905dfa71b0fca441cc1ba660ddaee667153d1",
+   "ts": 1797034918
+  },
+  {
+   "bloque": 9,
+   "hash": "0x6396bf7ef203be35d7e9acc5982efb228dcb884ab37fe103b8a157d21e8bfd1c",
+   "ts": 1797035040
+  },
+  {
+   "bloque": 10,
+   "hash": "0x8b2b2c6f856c04a4b4077de77a0085f7c34cb31750ee63429a4b5cd2dc6afda1",
+   "ts": 1797035043
+  }
+ ],
+ "dirMC": "0x798FB59Cf944368eD5d489ba4DF11288507Aa35F",
+ "dirTK": "0x323CE43574344D3bF0C6Cb3383cd3970340f5AA3",
+ "cuentas": [
+  "0x4e2e59caA7eA736a317E123A78e1e7Eee1615206",
+  "0xB1Db2a28F0C31Ab706071A5f5D7353E158dEBDc4",
+  "0x1d73bB52A91DeA7405aB29110CC8b7Fb18F196Ad"
+ ]
+}

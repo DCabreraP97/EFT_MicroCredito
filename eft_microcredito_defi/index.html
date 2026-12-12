@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MicroCrédito DeFi - EFT BCY0010</title>
+<script src="lib/ethers.umd.min.js"></script>
+<script src="lib/ganache.min.js"></script>
+<script src="app/contratos.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; max-width: 1100px; margin: 0 auto; padding: 16px; background: #eef2f0; color: #222; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  h1 { font-size: 22px; margin: 0; color: #14342b; }
+  small, .muted { color: #666; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .box { background: #fff; border: 1px solid #cfd8d3; border-radius: 6px; padding: 12px 14px; }
+  .box h2 { font-size: 15px; margin: 0 0 8px; color: #1e7a5a; }
+  .full { grid-column: 1 / -1; }
+  button { padding: 6px 11px; margin: 3px 3px 3px 0; cursor: pointer; border: 1px solid #1e7a5a; background: #1e7a5a; color: #fff; border-radius: 4px; font-size: 13px; }
+  button.sec { background: #fff; color: #1e7a5a; }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select { padding: 5px; font-size: 13px; }
+  input { width: 110px; }
+  label { display: inline-block; width: 130px; font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { border-bottom: 1px solid #eee; padding: 4px; text-align: left; vertical-align: top; }
+  th { background: #f3f6f4; }
+  .kv td:first-child { width: 170px; font-weight: bold; }
+  .mono { font-family: monospace; font-size: 12px; word-break: break-all; }
+  .ok { color: #1e7a5a; font-weight: bold; }
+  .err { color: #b3261e; font-weight: bold; }
+  .terminos { font-size: 13px; background: #f7f9f8; border-left: 3px solid #1e7a5a; padding: 6px 10px; margin-bottom: 6px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: bold; }
+  .b-INACTIVO { background: #e0e0e0; } .b-ACTIVO { background: #ffe6a8; } .b-PAGADO { background: #c8ecd9; } .b-LIQUIDADO { background: #f6c9c5; }
+  .modo { font-size: 13px; }
+  #log { font-family: monospace; font-size: 12px; white-space: pre-wrap; max-height: 150px; overflow-y: auto; background: #111; color: #0f0; padding: 8px; border-radius: 4px; }
+  #historial td { font-size: 12px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>MicroCrédito Colateralizado DeFi</h1>
+    <small>EFT Fundamentos de Blockchain (BCY0010) · Diego Cabrera</small>
+  </div>
+  <div class="modo">
+    Modo:
+    <select id="selModo" onchange="cambiarModo()">
+      <option value="demo">Demo: blockchain simulada en el navegador (Ganache)</option>
+      <option value="sepolia">Sepolia testnet con MetaMask</option>
+    </select>
+  </div>
+</header>
+
+<div class="grid">
+  <div class="box">
+    <h2>1. Wallet</h2>
+    <div id="panelDemo">
+      Cuenta activa:
+      <select id="selCuenta" onchange="cambiarCuenta()"></select>
+      <div class="muted">En modo demo la wallet genera una frase semilla y deriva 3 cuentas, cada una con su propio par de llaves. Las transacciones se firman en el navegador antes de enviarse.</div>
+    </div>
+    <div id="panelSepolia" style="display:none">
+      <button onclick="conectarMetaMask()">Conectar MetaMask</button>
+      <div class="muted">Si cambias de cuenta en MetaMask, vuelve a apretar Conectar.</div>
+    </div>
+    <table class="kv" id="tablaCuenta" style="margin-top:6px"></table>
+  </div>
+
+  <div class="box">
+    <h2>2. Estado del contrato</h2>
+    <table class="kv" id="tablaEstado"></table>
+    <button class="sec" onclick="leerEstado()">Actualizar</button>
+  </div>
+
+  <div class="box">
+    <h2>3. Términos y firma digital</h2>
+    <div class="terminos">
+      • El prestatario deposita ETH como garantía (colateral).<br>
+      • Recibe tokens TCRED como crédito y debe devolver el mismo monto antes del plazo.<br>
+      • Si paga a tiempo recupera todo su ETH; si no, el administrador puede liquidar la garantía.<br>
+      • En la blockchain solo quedan direcciones, no datos personales.
+    </div>
+    <button onclick="firmarTerminos()">Firmar términos</button>
+    <div id="firma" class="mono"></div>
+  </div>
+
+  <div class="box">
+    <h2>4. Operaciones</h2>
+    <b style="font-size:13px">Prestatario</b><br>
+    <label>Colateral (ETH)</label><input id="colateral" value="1"><br>
+    <label>Crédito (TCRED)</label><input id="credito" value="100"><br>
+    <label>Plazo (segundos)</label><input id="plazo" value="600"><br>
+    <button onclick="tomarCredito()">Depositar colateral y tomar crédito</button><br>
+    <button onclick="aprobar()">Paso 1: approve TCRED</button>
+    <button onclick="pagar()">Paso 2: pagar préstamo</button>
+    <hr style="border:none;border-top:1px solid #eee">
+    <b style="font-size:13px">Administrador</b><br>
+    <button onclick="liquidar()">Liquidar garantía</button>
+    <span id="panelTiempo">
+      <button class="sec" onclick="adelantarTiempo(120)">Adelantar reloj +2 min (solo demo)</button>
+    </span>
+  </div>
+
+  <div class="box full">
+    <h2>5. Historial de transacciones (explorador)</h2>
+    <table id="historial">
+      <thead><tr><th>#</th><th>Bloque</th><th>Hash</th><th>Cuenta</th><th>Función</th><th>Resultado</th><th>Gas</th><th>Eventos</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="box full">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+// ====== MODO SEPOLIA: pegar aquí las direcciones si se despliega con Remix ======
+const CONFIG_SEPOLIA = {
+  microcredito: "0x0000000000000000000000000000000000000000",
+  token:        "0x0000000000000000000000000000000000000000"
+};
+// =================================================================================
+
+const ESTADOS = ["INACTIVO", "ACTIVO", "PAGADO", "LIQUIDADO"];
+const ifaceMC = new ethers.Interface(CONTRATOS.MicroCreditoColateral.abi);
+const ifaceTK = new ethers.Interface(CONTRATOS.MockERC20.abi);
+
+let modo = "demo";
+let provider, signer, cuenta, mc, token, dirMC, dirTK;
+let ganache = null, cuentasDemo = [], roles = {};
+let firmadoPor = null, nTx = 0, redNombre = "";
+
+const $ = id => document.getElementById(id);
+const corto = a => a ? a.slice(0, 6) + "…" + a.slice(-4) : "-";
+const rol = a => roles[(a || "").toLowerCase()] || corto(a);
+const etiqueta = a => (roles[(a || "").toLowerCase()] ? roles[a.toLowerCase()] + " · " : "") + corto(a);
+
+function log(msg) {
+  $("log").textContent = new Date().toLocaleTimeString() + "  " + msg + "\n" + $("log").textContent;
+}
+
+// ---------- Inicio ----------
+async function cambiarModo() {
+  modo = $("selModo").value;
+  $("panelDemo").style.display = modo === "demo" ? "" : "none";
+  $("panelSepolia").style.display = modo === "sepolia" ? "" : "none";
+  $("panelTiempo").style.display = modo === "demo" ? "" : "none";
+  $("historial").querySelector("tbody").innerHTML = ""; nTx = 0; firmadoPor = null; $("firma").textContent = "";
+  provider = signer = mc = token = null;
+  $("tablaEstado").innerHTML = ""; $("tablaCuenta").innerHTML = "";
+  if (modo === "demo") await iniciarDemo();
+  else {
+    if (/^0x0+$/.test(CONFIG_SEPOLIA.microcredito)) log("Modo Sepolia: primero hay que desplegar con Remix y pegar las direcciones en CONFIG_SEPOLIA (index.html).");
+    else log("Modo Sepolia: aprieta Conectar MetaMask.");
+  }
+}
+
+async function iniciarDemo() {
+  log("Iniciando blockchain simulada (Ganache)...");
+  // La wallet de la demo: una frase semilla nueva en cada carga (BIP-39) de la que se derivan
+  // 3 cuentas (BIP-44, m/44'/60'/0'/0/i). Las llaves privadas quedan en el navegador y firman localmente.
+  const frase = ethers.Wallet.createRandom().mnemonic.phrase;
+  ganache = Ganache.provider({
+    wallet: { mnemonic: frase, totalAccounts: 3, defaultBalance: 100 },
+    chain: { chainId: 1337 },
+    logging: { quiet: true }
+  });
+  provider = new ethers.BrowserProvider(ganache);
+  cuentasDemo = [0, 1, 2].map(i => ethers.HDNodeWallet.fromPhrase(frase, undefined, `m/44'/60'/0'/0/${i}`).connect(provider));
+  const nombres = ["Administrador (prestamista)", "Prestatario", "Tercero"];
+  roles = {};
+  cuentasDemo.forEach((s, i) => roles[s.address.toLowerCase()] = nombres[i]);
+  $("selCuenta").innerHTML = cuentasDemo.map((s, i) => `<option value="${i}">${nombres[i]} · ${corto(s.address)}</option>`).join("");
+  redNombre = "Ganache (simulada en el navegador) · chainId 1337";
+
+  // El administrador despliega el token, el contrato y fondea el pool
+  const admin = cuentasDemo[0];
+  const tk = await desplegar("Deploy MockERC20 (TCRED)", "MockERC20", admin, []);
+  dirTK = await tk.getAddress();
+  const m = await desplegar("Deploy MicroCreditoColateral", "MicroCreditoColateral", admin, [dirTK]);
+  dirMC = await m.getAddress();
+  roles[dirMC.toLowerCase()] = "Contrato MicroCrédito";
+  await enviar("transfer 500 TCRED al pool", ov => tk.connect(admin).transfer(dirMC, ethers.parseEther("500"), ov), admin.address);
+  $("selCuenta").value = "1";
+  await cambiarCuenta();
+  log("Listo: contratos desplegados y pool con 500 TCRED. Cuenta activa: Prestatario.");
+}
+
+async function desplegar(nombre, contrato, s, args) {
+  const f = new ethers.ContractFactory(CONTRATOS[contrato].abi, CONTRATOS[contrato].bytecode, s);
+  const c = await f.deploy(...args, await overrides(s.address));
+  const tx = c.deploymentTransaction();
+  const r = await tx.wait();
+  agregarHistorial({ ok: true, nombre, hash: tx.hash, bloque: r.blockNumber, desde: s.address, gas: r.gasUsed, eventos: ["contrato en " + corto(r.contractAddress)] });
+  return c;
+}
+
+async function cambiarCuenta() {
+  signer = cuentasDemo[Number($("selCuenta").value)];
+  cuenta = signer.address;
+  bindContratos();
+  if (firmadoPor !== cuenta.toLowerCase()) $("firma").textContent = "";
+  log("Cuenta activa: " + rol(cuenta) + " (" + cuenta + ")");
+  await leerEstado();
+}
+
+async function conectarMetaMask() {
+  if (!window.ethereum) { log("No se detecta MetaMask"); return; }
+  if (/^0x0+$/.test(CONFIG_SEPOLIA.microcredito)) { log("Faltan las direcciones de Sepolia en CONFIG_SEPOLIA"); return; }
+  provider = new ethers.BrowserProvider(window.ethereum);
+  await provider.send("eth_requestAccounts", []);
+  if ((await provider.getNetwork()).chainId !== 11155111n) {
+    try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0xaa36a7" }] }); provider = new ethers.BrowserProvider(window.ethereum); }
+    catch (e) { log("Cambia MetaMask a la red Sepolia"); return; }
+  }
+  signer = await provider.getSigner();
+  cuenta = await signer.getAddress();
+  dirMC = CONFIG_SEPOLIA.microcredito; dirTK = CONFIG_SEPOLIA.token;
+  redNombre = "Sepolia · chainId 11155111";
+  bindContratos();
+  const owner = await mc.owner();
+  roles = {}; roles[owner.toLowerCase()] = "Administrador (prestamista)";
+  log("Conectado: " + cuenta);
+  await leerEstado();
+}
+
+function bindContratos() {
+  mc = new ethers.Contract(dirMC, CONTRATOS.MicroCreditoColateral.abi, signer);
+  token = new ethers.Contract(dirTK, CONTRATOS.MockERC20.abi, signer);
+}
+
+// ---------- Lectura de estado ----------
+async function ultimoBloque() {   // pedido directo al nodo, sin caché
+  const b = await provider.send("eth_getBlockByNumber", ["latest", false]);
+  return { number: parseInt(b.number, 16), timestamp: parseInt(b.timestamp, 16) };
+}
+async function leerEstado() {
+  if (!mc) return;
+  try {
+    const [owner, borrower, estado, col, cred, lim, pool, ethMC, bloque, misETH, misTK] = await Promise.all([
+      mc.owner(), mc.borrower(), mc.estadoPrestamo(), mc.montoColateral(), mc.montoCredito(), mc.timestampLimite(),
+      token.balanceOf(dirMC), provider.getBalance(dirMC), ultimoBloque(),
+      provider.getBalance(cuenta), token.balanceOf(cuenta)
+    ]);
+    const est = ESTADOS[Number(estado)];
+    let plazo = "-";
+    if (lim > 0n) {
+      const resta = Number(lim) - bloque.timestamp;
+      plazo = new Date(Number(lim) * 1000).toLocaleTimeString() + (resta >= 0 ? ` (quedan ${resta} s)` : ` (vencido hace ${-resta} s)`);
+    }
+    const filas = [
+      ["Red", redNombre],
+      ["Bloque actual", "#" + bloque.number],
+      ["Contrato", `<span class="mono">${dirMC}</span>`],
+      ["Token TCRED", `<span class="mono">${dirTK}</span>`],
+      ["Administrador", etiqueta(owner)],
+      ["Prestatario", /^0x0+$/.test(borrower) ? "-" : etiqueta(borrower)],
+      ["Estado", `<span class="badge b-${est}">${est}</span>`],
+      ["Colateral bloqueado", ethers.formatEther(ethMC) + " ETH"],
+      ["Crédito entregado", ethers.formatEther(cred) + " TCRED"],
+      ["Plazo límite", plazo],
+      ["Liquidez del pool", ethers.formatEther(pool) + " TCRED"]
+    ];
+    $("tablaEstado").innerHTML = filas.map(f => `<tr><td>${f[0]}</td><td>${f[1]}</td></tr>`).join("");
+    $("tablaCuenta").innerHTML = [
+      ["Rol", rol(cuenta)],
+      ["Dirección", `<span class="mono">${cuenta}</span>`],
+      ...(signer && signer.signingKey ? [
+        ["Ruta de derivación", `<span class="mono">${signer.path}</span>`],
+        ["Llave pública", `<span class="mono">${signer.signingKey.compressedPublicKey.slice(0, 26)}…</span>`],
+        ["Llave privada", "guardada en la wallet, nunca se muestra ni se envía"]] : []),
+      ["Saldo ETH", Number(ethers.formatEther(misETH)).toFixed(4)],
+      ["Saldo TCRED", ethers.formatEther(misTK)],
+      ["Términos firmados", firmadoPor && firmadoPor === cuenta.toLowerCase() ? '<span class="ok">Sí</span>' : "No"]
+    ].map(f => `<tr><td>${f[0]}</td><td>${f[1]}</td></tr>`).join("");
+  } catch (e) { log("Error leyendo estado: " + (e.shortMessage || e.message)); }
+}
+
+// ---------- Firma digital ----------
+async function firmarTerminos() {
+  if (!signer) { log("Primero elige o conecta una cuenta"); return; }
+  const mensaje = "Acepto los terminos del microcredito colateralizado.\nContrato: " + dirMC + "\nCuenta: " + cuenta;
+  try {
+    const firma = await signer.signMessage(mensaje);
+    const recuperada = ethers.verifyMessage(mensaje, firma);
+    const ok = recuperada.toLowerCase() === cuenta.toLowerCase();
+    firmadoPor = ok ? cuenta.toLowerCase() : null;
+    $("firma").innerHTML = (ok ? '<span class="ok">Firma válida ✔</span>' : '<span class="err">Firma inválida</span>') +
+      "<br>Firma: " + firma.slice(0, 42) + "…<br>Dirección recuperada: " + recuperada;
+    log("Términos firmados por " + rol(cuenta));
+    await leerEstado();
+  } catch (e) { log("Firma cancelada"); }
+}
+
+// ---------- Transacciones ----------
+// En la demo se lee el nonce directo de la cadena antes de cada transacción
+// (el proveedor de ethers guarda en caché el conteo y Ganache rechaza nonces repetidos).
+async function overrides(addr) {
+  if (modo !== "demo" || !ganache) return {};
+  const n = await ganache.request({ method: "eth_getTransactionCount", params: [addr, "latest"] });
+  return { nonce: parseInt(n, 16) };
+}
+function motivoError(e) {
+  if (e.reason) return e.reason;
+  const d = e.info && e.info.error && e.info.error.data;           // formato de error de Ganache
+  if (d && d.reason) return d.reason;
+  const hex = (d && d.result) || (typeof e.data === "string" ? e.data : null);
+  if (hex && hex !== "0x") {
+    for (const i of [ifaceMC, ifaceTK]) { try { const p = i.parseError(hex); if (p) return p.name; } catch (_) {} }
+  }
+  const msg = (e.info && e.info.error && e.info.error.message) || e.shortMessage || e.message || "error";
+  return msg.replace("VM Exception while processing transaction: ", "").slice(0, 140);
+}
+
+function eventosDe(logs) {
+  const out = [];
+  for (const l of logs) {
+    for (const i of [ifaceMC, ifaceTK]) {
+      try {
+        const p = i.parseLog(l); if (!p) continue;
+        if (p.name === "Transfer") out.push(`Transfer ${ethers.formatEther(p.args[2])} TCRED → ${rol(p.args[1])}`);
+        else if (p.name === "Approval") out.push(`Approval ${ethers.formatEther(p.args[2])} TCRED`);
+        else if (p.name === "ColateralDepositado") out.push(`ColateralDepositado ${ethers.formatEther(p.args[1])} ETH`);
+        else if (p.name === "PrestamoPagado") out.push(`PrestamoPagado (devuelve ${ethers.formatEther(p.args[1])} ETH)`);
+        else if (p.name === "GarantiaLiquidada") out.push(`GarantiaLiquidada ${ethers.formatEther(p.args[1])} ETH`);
+        else out.push(p.name);
+        break;
+      } catch (_) {}
+    }
+  }
+  return out;
+}
+
+function agregarHistorial(t) {
+  nTx++;
+  const fila = document.createElement("tr");
+  fila.innerHTML = `<td>${nTx}</td><td>${t.bloque ?? "-"}</td><td class="mono" style="white-space:nowrap">${t.hash ? t.hash.slice(0, 12) + "…" : "no minada"}</td>
+    <td>${rol(t.desde)}</td><td>${t.nombre}</td>
+    <td>${t.ok ? '<span class="ok">OK</span>' : '<span class="err">Revertida: ' + t.motivo + "</span>"}</td>
+    <td>${t.gas ? Number(t.gas).toLocaleString("es-CL") : "-"}</td><td>${(t.eventos || []).join("<br>")}</td>`;
+  $("historial").querySelector("tbody").prepend(fila);
+}
+
+async function enviar(nombre, fnTx, desde) {
+  desde = desde || cuenta;
+  try {
+    const tx = await fnTx(await overrides(desde));
+    const r = await tx.wait();
+    agregarHistorial({ ok: true, nombre, hash: tx.hash, bloque: r.blockNumber, desde, gas: r.gasUsed, eventos: eventosDe(r.logs) });
+    log(nombre + " ✔ " + tx.hash);
+  } catch (e) {
+    const motivo = motivoError(e);
+    agregarHistorial({ ok: false, nombre, desde, motivo });
+    log(nombre + " revertida: " + motivo);
+  }
+  await leerEstado();
+}
+
+function tomarCredito() {
+  if (!mc) return;
+  if (firmadoPor !== cuenta.toLowerCase()) { log("Debes firmar los términos antes de iniciar"); return; }
+  const col = ethers.parseEther($("colateral").value);
+  const cred = ethers.parseEther($("credito").value);
+  const plazo = BigInt($("plazo").value);
+  enviar("depositarColateralYTomarCredito", ov => mc.depositarColateralYTomarCredito(cred, plazo, { value: col, ...ov }));
+}
+async function aprobar() {
+  if (!mc) return;
+  const cred = await mc.montoCredito();
+  enviar("approve " + ethers.formatEther(cred) + " TCRED", ov => token.approve(dirMC, cred, ov));
+}
+function pagar() { if (mc) enviar("pagarPrestamo", ov => mc.pagarPrestamo(ov)); }
+function liquidar() { if (mc) enviar("liquidarGarantia", ov => mc.liquidarGarantia(ov)); }
+
+async function adelantarTiempo(seg) {
+  if (!ganache) return;
+  await ganache.request({ method: "evm_increaseTime", params: [seg] });
+  await ganache.request({ method: "evm_mine", params: [] });
+  log("Reloj de la blockchain adelantado " + seg + " s (se minó un bloque nuevo)");
+  await leerEstado();
+}
+
+cambiarModo();
+</script>
+</body>
+</html>
